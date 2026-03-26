@@ -173,6 +173,24 @@ export interface SandboxHealthCheckConfig {
   delay_ms?: number;
 }
 
+/**
+ * Options for S3-compatible bucket mounts inside a sandbox (e.g. Cloudflare R2).
+ * Matches the Cloudflare Sandbox SDK mountBucket options shape.
+ */
+export interface MountBucketOptions {
+  /** S3-compatible API endpoint (e.g. R2 `https://ACCOUNT_ID.r2.cloudflarestorage.com`) */
+  endpoint?: string;
+  /** Subdirectory prefix (must start and end with / per s3fs) */
+  prefix?: string;
+  readOnly?: boolean;
+  /** Use Wrangler R2 binding during local dev (see Cloudflare docs) */
+  localBucket?: boolean;
+  credentials?: {
+    accessKeyId: string;
+    secretAccessKey: string;
+  };
+}
+
 export interface SandboxServerConfig {
   slug: string;
   start: string;
@@ -233,7 +251,16 @@ export interface Sandbox {
   
   /** Destroy the sandbox and clean up resources */
   destroy(): Promise<void>;
-  
+
+  /**
+   * Mount an S3-compatible bucket at a path inside the sandbox (Cloudflare Sandbox SDK).
+   * Optional: only implemented by providers that support bucket mounts (e.g. cloudflare).
+   */
+  mountBucket?(bucket: string, mountPath: string, options?: MountBucketOptions): Promise<void>;
+
+  /** Unmount a previously mounted bucket path */
+  unmountBucket?(mountPath: string): Promise<void>;
+
   /** File system operations */
   readonly filesystem: SandboxFileSystem;
   

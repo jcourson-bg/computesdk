@@ -40,7 +40,8 @@ export type {
   FileEntry,
   RunCommandOptions,
   SandboxFileSystem,
-  CreateSandboxOptions
+  CreateSandboxOptions,
+  MountBucketOptions
 } from './types/universal-sandbox';
 
 // ============================================================================

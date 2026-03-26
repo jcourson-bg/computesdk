@@ -15,6 +15,7 @@ export type {
   RunCommandOptions,
   SandboxFileSystem,
   CreateSandboxOptions,
+  MountBucketOptions,
 } from 'computesdk';
 
 // Provider-specific types (defined in this package)

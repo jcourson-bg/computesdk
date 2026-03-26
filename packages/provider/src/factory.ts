@@ -28,6 +28,7 @@ import type {
   FindSandboxOptions,
   ExtendTimeoutOptions,
 } from './types/index.js';
+import type { MountBucketOptions } from 'computesdk';
 
 /**
  * Flat sandbox method implementations - all operations in one place
@@ -51,6 +52,15 @@ export interface SandboxMethods<TSandbox = any, TConfig = any> {
   runCommand: (sandbox: TSandbox, command: string, options?: RunCommandOptions) => Promise<CommandResult>;
   getInfo: (sandbox: TSandbox) => Promise<SandboxInfo>;
   getUrl: (sandbox: TSandbox, options: { port: number; protocol?: string }) => Promise<string>;
+
+  /** Optional: S3-compatible bucket mount (e.g. Cloudflare R2 inside sandbox) */
+  mountBucket?: (
+    sandbox: TSandbox,
+    bucket: string,
+    mountPath: string,
+    options?: MountBucketOptions
+  ) => Promise<void>;
+  unmountBucket?: (sandbox: TSandbox, mountPath: string) => Promise<void>;
 
   // Optional provider-specific typed getInstance method
   getInstance?: (sandbox: TSandbox) => TSandbox;
@@ -231,6 +241,22 @@ class GeneratedSandbox<TSandbox = any> implements ProviderSandbox<TSandbox> {
 
   async getUrl(options: { port: number; protocol?: string }): Promise<string> {
     return await this.methods.getUrl(this.sandbox, options);
+  }
+
+  async mountBucket(bucket: string, mountPath: string, options?: MountBucketOptions): Promise<void> {
+    if (!this.methods.mountBucket) {
+      throw new Error(
+        `Provider '${this.provider}' does not support mountBucket. Use a provider that supports S3-compatible mounts (e.g. cloudflare).`
+      );
+    }
+    return this.methods.mountBucket(this.sandbox, bucket, mountPath, options);
+  }
+
+  async unmountBucket(mountPath: string): Promise<void> {
+    if (!this.methods.unmountBucket) {
+      throw new Error(`Provider '${this.provider}' does not support unmountBucket.`);
+    }
+    return this.methods.unmountBucket(this.sandbox, mountPath);
   }
 
   getProvider(): Provider<TSandbox> {
