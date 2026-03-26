@@ -31,6 +31,7 @@ async function getSandbox(binding: any, id: string, options?: any): Promise<any>
 }
 
 import type { Runtime, CodeResult, CommandResult, SandboxInfo, CreateSandboxOptions, FileEntry, RunCommandOptions } from '@computesdk/provider';
+import type { MountBucketOptions } from 'computesdk';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
@@ -57,6 +58,16 @@ export interface CloudflareConfig {
     sleepAfter?: string | number;
     keepAlive?: boolean;
   };
+
+  /**
+   * After sandbox creation, mount an R2 (or S3-compatible) bucket inside the container.
+   * In remote mode, R2 credentials should be configured as secrets on the gateway Worker
+   * (R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY) unless you pass credentials here.
+   */
+  autoMountR2?: {
+    bucket: string;
+    mountPath: string;
+  } & MountBucketOptions;
 }
 
 // ─── Internal types ──────────────────────────────────────────────────────────
@@ -70,6 +81,8 @@ interface CloudflareSandbox {
   sandboxSecret?: string;
   pendingEnvVars?: Record<string, string>;
   remoteInitialized?: boolean;
+  /** Remote: applied after first successful Worker request (sandbox starts on first op) */
+  pendingAutoMount?: { bucket: string; mountPath: string } & MountBucketOptions;
   // Direct mode fields
   sandbox?: any; // The @cloudflare/sandbox instance
 }
@@ -144,6 +157,17 @@ async function workerRequest(
 
   if (!res.ok) {
     throw new Error(data.error || `Worker request failed: ${res.status}`);
+  }
+
+  if (cfSandbox.pendingAutoMount) {
+    const mount = cfSandbox.pendingAutoMount;
+    cfSandbox.pendingAutoMount = undefined;
+    const { bucket, mountPath, ...mountOptions } = mount;
+    await workerRequest(cfSandbox, '/v1/sandbox/mountBucket', {
+      bucket,
+      mountPath,
+      mountOptions,
+    });
   }
 
   return data;
@@ -277,6 +301,9 @@ export const cloudflare = defineProvider<CloudflareSandbox, CloudflareConfig>({
               pendingEnvVars: Object.keys(envVars).length > 0 ? envVars : undefined,
               remoteInitialized: false,
               exposedPorts: new Map(),
+              ...(config.autoMountR2
+                ? { pendingAutoMount: { ...config.autoMountR2 } }
+                : {}),
             },
             sandboxId
           };
@@ -301,6 +328,12 @@ export const cloudflare = defineProvider<CloudflareSandbox, CloudflareConfig>({
 
           if (Object.keys(envVars).length > 0) {
             await sandbox.setEnvVars(envVars);
+          }
+
+          const am = config.autoMountR2;
+          if (am) {
+            const { bucket, mountPath, ...mountOpts } = am;
+            await sandbox.mountBucket(bucket, mountPath, mountOpts);
           }
 
           return {
@@ -594,6 +627,35 @@ export const cloudflare = defineProvider<CloudflareSandbox, CloudflareConfig>({
           }
           await cfSandbox.sandbox.deleteFile(path);
         }
+      },
+
+      mountBucket: async (
+        cfSandbox: CloudflareSandbox,
+        bucket: string,
+        mountPath: string,
+        options?: MountBucketOptions
+      ): Promise<void> => {
+        if (cfSandbox.remote) {
+          cfSandbox.pendingAutoMount = undefined;
+          await workerRequest(cfSandbox, '/v1/sandbox/mountBucket', {
+            bucket,
+            mountPath,
+            mountOptions: options || {},
+          });
+          return;
+        }
+        cfSandbox.pendingAutoMount = undefined;
+        await cfSandbox.sandbox.mountBucket(bucket, mountPath, options || {});
+      },
+
+      unmountBucket: async (cfSandbox: CloudflareSandbox, mountPath: string): Promise<void> => {
+        if (cfSandbox.remote) {
+          cfSandbox.pendingAutoMount = undefined;
+          await workerRequest(cfSandbox, '/v1/sandbox/unmountBucket', { mountPath });
+          return;
+        }
+        cfSandbox.pendingAutoMount = undefined;
+        await cfSandbox.sandbox.unmountBucket(mountPath);
       }
     }
   }

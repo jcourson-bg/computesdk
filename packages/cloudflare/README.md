@@ -293,6 +293,12 @@ try {
 }
 ```
 
+## R2 bucket mounts
+
+`sandbox.mountBucket`, `sandbox.unmountBucket`, and optional `autoMountR2` on the provider config forward to the Cloudflare Sandbox SDK (`mountBucket` / `unmountBucket`). Configure R2 credentials as Worker secrets (`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`, or `AWS_*`). See Cloudflare’s [Mount buckets](https://developers.cloudflare.com/sandbox/guides/mount-buckets/) guide.
+
+For **remote** mode, the gateway Worker must include the routes added in `src/worker/index.ts` (redeploy with `npx @computesdk/cloudflare` after upgrading). With `autoMountR2`, the mount runs automatically after the first successful remote request (sandbox starts on first operation).
+
 ## Limitations
 
 - Requires Cloudflare Workers environment with Durable Objects

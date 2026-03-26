@@ -135,6 +135,20 @@ export default {
         return Response.json(result);
       }
 
+      if (url.pathname === '/v1/sandbox/mountBucket') {
+        if (!body.bucket) return Response.json({ error: 'Missing required field: bucket' }, { status: 400 });
+        if (!body.mountPath) return Response.json({ error: 'Missing required field: mountPath' }, { status: 400 });
+        const opts = body.mountOptions && typeof body.mountOptions === 'object' ? body.mountOptions : {};
+        await sandbox.mountBucket(body.bucket, body.mountPath, opts);
+        return Response.json({ success: true });
+      }
+
+      if (url.pathname === '/v1/sandbox/unmountBucket') {
+        if (!body.mountPath) return Response.json({ error: 'Missing required field: mountPath' }, { status: 400 });
+        await sandbox.unmountBucket(body.mountPath);
+        return Response.json({ success: true });
+      }
+
       return Response.json({ error: 'Not found' }, { status: 404 });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
