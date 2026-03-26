@@ -1,0 +1,20 @@
+{
+  "name": "@computesdk/example-cloudflare-benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Benchmark Cloudflare sandbox TTI and optional R2 bucket mount via ComputeSDK",
+  "scripts": {
+    "benchmark": "tsx src/benchmark.ts"
+  },
+  "dependencies": {
+    "@computesdk/cloudflare": "workspace:*",
+    "@computesdk/provider": "workspace:*",
+    "@computesdk/r2": "workspace:*",
+    "tinybench": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  }
+}
